@@ -1,0 +1,13 @@
+{
+  "framework": null,
+  "installCommand": "npm ci",
+  "buildCommand": "npm run build",
+  "outputDirectory": "web/dist",
+  "trailingSlash": false,
+  "rewrites": [
+    {
+      "source": "/deney/:id(8|9|10|11|12|13)",
+      "destination": "/deney/:id/index.html"
+    }
+  ]
+}

@@ -1,0 +1,125 @@
+<div align="center">
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../logo-dark.svg">
+  <img src="../logo.svg" width="120" height="120" alt="">
+</picture>
+
+# CircuitPlan
+
+Elinizdeki devre şemasını breadboard'a nasıl kuracağınızı adım adım gösterir.
+
+<a href="https://circuitplan.com"><img src="../hero.webp" width="960" alt="Bir devre şeması okunuyor, parçalar 3D breadboard'a tek tek takılıyor; bağlantılar jumper kabloyla ya da tek damarlı telle yapılıyor."></a>
+
+**[circuitplan.com](https://circuitplan.com)** · ücretsiz, üyelik yok · açık kaynak · [sponsor arıyorum](#sponsor-arıyorum)
+
+<a href="https://news.ycombinator.com/item?id=50818495"><img src="../hacker-news.svg" width="280" height="56" alt="Hacker News ana sayfasında, 105 puan, 11 Aralık 2026"></a><br>
+<a href="https://fabscene.com/new/make/circuitplan-schematic-photo-to-breadboard-web-app/"><img src="../fabscene.svg" width="280" height="56" alt="Japonya'dan FabScene'de haber oldu, 6 Aralık 2026"></a>
+
+[English](../../README.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Français](README.fr.md) · [Português](README.pt-BR.md) · Türkçe · [日本語](README.ja.md) · [简体中文](README.zh-CN.md)
+
+</div>
+
+## Nasıl çalışıyor?
+
+<table>
+  <tr>
+    <th width="33%">1. Fotoğraf</th>
+    <th width="33%">2. Kontrol</th>
+    <th width="33%">3. Kurulum</th>
+  </tr>
+  <tr>
+    <td><img src="../snap.png" alt="Telefonda açılış sayfası: örnek bir 555 şeması ve kendi şemanızı çekmeniz için bir düğme"></td>
+    <td><img src="../check.png" alt="Üstte şemanın fotoğrafı, altta yeniden çizilmiş hâli. İkisinde de C1 kondansatörü işaretli, altında “Same on your schematic?” (Sizin şemanızda da böyle mi?) sorusu var"></td>
+    <td><img src="../build.png" alt="20 adımın 8.'si: kondansatör c9 ve c10 deliklerinin üzerinde, artı ve eksi bacağı işaretli"></td>
+  </tr>
+  <tr>
+    <td valign="top">Şemanızın fotoğrafını çekin. Dilerseniz LTspice (<code>.asc</code>), KiCad (<code>.kicad_sch</code>) ya da SPICE netlist (<code>.cir</code>, <code>.net</code>) dosyası açın veya devreyi uygulamada çizin.</td>
+    <td valign="top">Okunan devre, fotoğrafınızla birlikte ekrana gelir. Parçalara tek tek bakın: doğruysa geçin, yanlışsa düzeltin.</td>
+    <td valign="top">Hangi bacağın hangi deliğe gireceği hazır. Parçaları 3D görünüme bakarak sırayla takın. Güç vermeden önce de kısa bir kontrol listesi çıkar.</td>
+  </tr>
+</table>
+
+Dosyalar yapay zekâ kullanılmadan, doğrudan tarayıcınızda okunur. Fotoğrafları ise yapay zekâ okur; kuruluma
+geçmeden önce her parçayı fotoğrafınızla karşılaştırırsınız.
+
+## Sponsor arıyorum
+
+CircuitPlan ücretsiz ve reklamsız. Projeyi tek başıma geliştiriyorum ve henüz sponsorum yok, fotoğrafların
+okunma masrafını da cebimden karşılıyorum. Elektronik laboratuvarına yeni başlayan öğrenciler, hocaları ve
+hobi olarak devre kuranlar için yapıyorum. Bu kişilere parça, geliştirme kartı ya da alet satıyorsanız logonuz
+sitenin her sayfasında ve burada yer alabilir.
+
+**[Sponsorluk ayrıntıları (İngilizce)](../sponsors.md)** ·
+**[hello@circuitplan.com](mailto:hello@circuitplan.com)**
+
+## Neler var?
+
+- **466 parça.** Pin bilgilerinin tamamı üreticinin datasheet'inden alındı ve en az iki kez kontrol edildi.
+  Liste [`catalog/`](../../catalog/) klasöründe.
+- **Mikrodenetleyici kartları:** Arduino Uno ve Nano, Raspberry Pi Pico ve iki ESP32 kartı.
+- **Jumper kablo ya da tek damarlı tel.** Tek damarlı tel kullanırsanız her adımda telin kaç mm kesileceği
+  yazar.
+- **Güç vermeden önce kontrol:** ters takılmış LED ya da elektrolitik kondansatör, dirençsiz LED, beslemesi
+  bağlanmamış entegre.
+- **Paylaşım.** Kısa bir link devrenin tamamını açar. [Topluluk
+  sayfasında](https://circuitplan.com/#/community) başkalarının paylaştığı devreleri de inceleyip
+  kurabilirsiniz.
+
+**Okulunuzun laboratuvarında hangi parçalar kullanılıyor?** Üniversitede, meslek yüksekokulunda ya da meslek
+lisesinde kullandığınız bir parça listede yoksa [issue](https://github.com/boraiks/circuitplan.com/issues)
+açıp parça kodunu yazın. Deney föyündeki malzeme listesini olduğu gibi yapıştırabilirsiniz. Türkçe yazmanız
+yeterli. Datasheet'ini iki kez kontrol edip eklerim.
+
+## Fotoğraflar ne kadar doğru okunuyor?
+
+**Elle çizilmiş şemalarda yaklaşık %96, bilgisayarda çizilmiş şemalarda yaklaşık %98 doğruluk.** Aralık
+2026'da, yapay zekânın daha önce hiç görmediği şemalarla ölçüldü.
+
+<details>
+<summary>Ayrıntılar</summary>
+
+| | Elle çizilmiş | Bilgisayarda çizilmiş |
+| --- | --- | --- |
+| Doğru okunan parçalar (F1) | %93,6 | %98,3 |
+| Doğru okunan bağlantılar (F1) | %99,0 | %98,8 |
+
+- Yukarıdaki oranlar iki F1 değerinin ortalaması. F1, hem gözden kaçan hem de fazladan eklenen parça ve
+  bağlantıları hata sayar.
+- Elle çizilmiş şemalar [CGHD](https://huggingface.co/datasets/lowercaseonly/cghd) veri setinden (DFKI, CC
+  BY), bilgisayarda çizilmiş olanlar Wikimedia Commons'tan rastgele seçildi. Ölçü aleti ya da yalnızca
+  simülatörde bulunan bir gösterge gibi, CircuitPlan ile kurulamayan parçalar içeren şemalar teste alınmadı.
+- Elle çizilmiş şemalarda en sık iki hata çıkıyor: el yazısıyla yazılmış µ'nün n diye okunması ve bir okun
+  parça sanılması. Her fotoğraf iki kez okunur; yalnızca bir okumada görülen parçalar kontrol adımında size
+  sorulur.
+- Test setleri büyümeye devam ediyor. Bu sayıları garanti olarak değil, fikir vermesi için paylaşıyorum.
+
+</details>
+
+## Sınırlar
+
+- Simülatör değil; devrenin istediğiniz gibi çalışıp çalışmayacağını söylemez.
+- Şimdilik yalnızca tam boy (830 delikli) breadboard destekleniyor.
+- Fotoğraflar, özellikle de elle çizilmiş şemalar yanlış okunabilir. Güç vermeden önce her adımı şemanızla
+  karşılaştırın.
+
+## Gizlilik
+
+LTspice, KiCad ve netlist dosyalarınız tarayıcınızdan dışarı çıkmaz. Fotoğrafınız ancak “Read” düğmesine
+bastığınızda yapay zekâ servisine (Anthropic) gönderilir. CircuitPlan'da saklanması için ayrıca izin kutusunu
+işaretlemeniz gerekir. Paylaştığınız devrelerde kim olduğunuz görünmez. Ayrıntılar (İngilizce):
+[docs/privacy.md](../privacy.md).
+
+## Geri bildirim
+
+Yerleşim yanlış mı çıktı? Bir [issue açıp](https://github.com/boraiks/circuitplan.com/issues) şemanızı
+ekleyin.
+
+## Lisans
+
+Copyright (C) 2026 boraiks. [AGPL-3.0](../../LICENSE) (AGPL-3.0-only) lisanslı özgür yazılım: kullanabilir,
+değiştirebilir ve paylaşabilirsiniz. Değiştirdiğiniz sürümü başkalarının kullanımına açarsanız
+değişikliklerinizi de paylaşmanız gerekir. İsim ve logo lisansa dahil değil; değiştirilmiş sürümler başka bir
+isim kullanmalı.
+
+İngilizce README ile bu metin arasında fark varsa İngilizcesi geçerlidir.

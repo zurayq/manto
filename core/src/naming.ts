@@ -1,0 +1,232 @@
+// How references, part numbers and pin labels printed on schematics are compared with names
+// in the catalog.
+
+import type { Catalog, CatalogEntry, CatalogPin } from './catalog.ts';
+
+export const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+export const text = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
+export const normRef = (v: unknown) => text(v).toUpperCase().replace(/\s+/g, '');
+// "-" at the end is part of the name ("IN-", "V-"); anywhere else it only separates.
+export const normCode = (v: string) =>
+  v
+    .replace(/[µμ]/g, 'u')
+    .replace(/[\u2212\u2013]/g, '-')
+    .replace(/[\u03a3\u2211]/g, 'S')
+    .toUpperCase()
+    .replace(/[\s_]|-(?!$)/g, '');
+// The point of "2.5 V" must not turn it into 25 V.
+export const normNet = (v: string) =>
+  v
+    .replace(/[\u2212\u2013]/g, '-')
+    .toUpperCase()
+    .replace(/(\d)\.(\d)/g, '$1_$2')
+    .replace(/[^A-Z0-9_+-]/g, '');
+
+// A chip label matches a catalog pin name when they are the same ignoring case, or when one
+// is the other cut short ("THR" for "THRES", "DIS" for "DISCH").
+export function labelMatches(label: string, name: string): boolean {
+  const a = normCode(label);
+  const b = normCode(name);
+  if (a === b) return true;
+  return Math.min(a.length, b.length) >= 3 && (a.startsWith(b) || b.startsWith(a));
+}
+
+// A line over a name means it is active low. It is printed, or typed, in many ways: CLR', /CLR,
+// ~CLR, !CLR, nCLR, CLR_BAR. Here it is always a mark at the end.
+export const barred = (code: string): string => {
+  const m = /^[/~!*](.+)$/.exec(code) ?? /^(.+?)(?:['*#\u0305\u0304]|BAR|\(BAR\))$/.exec(code);
+  return m ? `${m[1]}'` : code;
+};
+export const bare = (code: string): string => barred(code).replace(/'$/, '');
+
+// The GPIOs an ESP32 board brings out, and what else they are printed as.
+const ESP32_GPIOS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 21, 22, 23, 25, 26, 27, 32, 33, 34, 35, 36, 39];
+const ESP32_ALSO: Record<number, string[]> = {
+  0: ['BOOT'],
+  1: ['TX', 'TX0', 'TXD', 'TXD0', 'U0TXD'],
+  3: ['RX', 'RX0', 'RXD', 'RXD0', 'U0RXD'],
+  6: ['CLK', 'SDCLK'],
+  7: ['SD0', 'SDDATA0'],
+  8: ['SD1', 'SDDATA1'],
+  9: ['SD2', 'SDDATA2'],
+  10: ['SD3', 'SDDATA3'],
+  11: ['CMD', 'SDCMD'],
+  16: ['RX2', 'U2RXD'],
+  17: ['TX2', 'U2TXD'],
+  36: ['VP', 'SVP', 'SENSORVP'],
+  39: ['VN', 'SVN', 'SENSORVN'],
+};
+
+// The GPIOs a Raspberry Pi Pico brings out to its pins.
+const PICO_GPS = [...Array.from({ length: 23 }, (_, n) => n), 26, 27, 28];
+
+// Other names that schematics and simulators print for a pin. On a chip they tell that the label
+// agrees with the pin number printed beside it; without a number they only propose a pin, which
+// the Check screen asks about.
+const SHORT_NAMES: Record<string, readonly string[]> = {
+  VCC: ['VDD', 'V+', 'VS', '+VS', '+VCC', '5V', '+5V'],
+  VDD: ['VCC', 'V+', 'VS'],
+  VS: ['VCC', 'V+', 'VDD', '+VS'],
+  '+VS': ['VCC', 'V+', 'VS', 'VDD', 'IN', 'VIN'],
+  GND: ['VSS', '0V', 'GROUND', 'COM', 'COMMON', 'VEE', 'V-'],
+  VSS: ['GND', '0V', 'VEE'],
+  VEE: ['V-', 'VCC-', 'VSS'],
+  'V+': ['VCC', 'VCC+', 'VDD', 'VS', 'VS+', '+VS', '+VCC', 'U+'],
+  'V-': ['VEE', 'VCC-', 'VSS', 'GND', 'VS-', '-VS', '-VCC', 'U-'],
+  'VCC+': ['V+', 'VCC', 'VDD', 'VS', 'VS+', '+VS', '+VCC', 'U+'],
+  'VCC-': ['V-', 'VEE', 'VSS', 'GND', 'VS-', '-VS', '-VCC', 'U-'],
+  IN: ['VIN', 'VI', 'I', 'INPUT', 'VREG', 'LINEVREG'],
+  INPUT: ['VIN', 'VI', 'IN', 'I'],
+  OUT: ['Q', 'VOUT', 'VO', 'O', 'OUTPUT', 'VREGOUT'],
+  OUTPUT: ['VOUT', 'VO', 'OUT', 'O'],
+  VOUT: ['OUT', 'VO', 'OUTPUT', 'O'],
+  ADJUST: ['ADJ', 'A', 'VADJ'],
+  RESET: ['R', 'RST', 'MR', 'CLR', 'CD'],
+  SET: ['S', 'SD', 'PRE', 'PR'],
+  CLOCK: ['CLK', 'CK', 'CP', 'C'],
+  CLOCKINHIBIT: ['CLKINH', 'CKEN', 'CE', 'INH', 'E', 'ENA', 'EN'],
+  CARRYOUT: ['CO', 'COUT', 'TC', 'Q5-9'],
+  CLK: ['CP', 'CK', 'CLOCK', 'C', 'CKA'],
+  CP: ['CLK', 'CK', 'CLOCK', 'C'],
+  CLR: ['R', 'RST', 'RESET', 'MR', 'CD', 'RD', 'CL', 'CLEAR'],
+  CD: ['CLR', 'R', 'RESET', 'CLEAR', 'RD', 'CL'],
+  PRE: ['S', 'SD', 'SET', 'PR', 'PRESET'],
+  SD: ['PRE', 'S', 'SET', 'PR', 'PRESET'],
+  G: ['E', 'EN', 'OE', 'CE', 'STROBE', 'ST', 'ENABLE'],
+  OE: ['G', 'E', 'EN', 'OC', 'CE'],
+  OC: ['OE', 'G', 'E'],
+  LOAD: ['LD', 'PE', 'PL', 'L'],
+  UP: ['CPU', 'CU'],
+  DOWN: ['CPD', 'CD', 'DN'],
+  CO: ['TCU', 'C', 'CARRY'],
+  BO: ['TCD', 'B', 'BORROW'],
+  RCO: ['TC', 'CO', 'CARRY'],
+  SER: ['DS', 'SI', 'DIN', 'DSA', 'SDI'],
+  SRCLK: ['SHCP', 'SCK', 'SHCLK'],
+  RCLK: ['STCP', 'RCK', 'LATCH'],
+  SRCLR: ['MR', 'SCLR', 'RST'],
+  C0: ['CI', 'CIN'],
+  C4: ['CO', 'COUT'],
+  CONT: ['CV', 'CTRL', 'CTL', 'CTRLV'],
+  TRIG: ['TR', 'TRG'],
+  THRES: ['TH', 'THR', 'THRS'],
+  DISCH: ['DC', 'DIS'],
+  COLOUT: ['OUT', 'O', 'COLLECTOR'],
+  EMITOUT: ['EMIT', 'EMITTER', 'E', 'GND'],
+  // An Arduino's pins, as boards and schematics print them: 13 or ~D3, +5V or 3.3V, TX or RX0.
+  '5V': ['+5V', '5V0'],
+  '3V3': ['+3V3', '3.3V', '+3.3V'],
+  AREF: ['REF'],
+  D0: ['0', 'RX', 'RX0', 'RXD', 'D0/RX', 'D0/RX0'],
+  D1: ['1', 'TX', 'TX1', 'TXD', 'D1/TX', 'D1/TX1'],
+  ...Object.fromEntries(Array.from({ length: 12 }, (_, i) => [`D${i + 2}`, [String(i + 2)]])),
+  ...Object.fromEntries(Array.from({ length: 6 }, (_, i) => [`A${i}`, [`D${i + 14}`, `A${i}/D${i + 14}`]])),
+  A4: ['D18', 'SDA', 'A4/SDA', 'A4/D18'],
+  A5: ['D19', 'SCL', 'A5/SCL', 'A5/D19'],
+  // An ESP32 board's pins, named here by their GPIO: schematics and boards print 23, IO23, G23 or
+  // D23, TX and RX for GPIO1 and GPIO3, VP and VN for GPIO36 and GPIO39, and the flash memory's
+  // pins by what they do there. D0 and D1 are left out: a DevKitC prints them on GPIO7 and GPIO8.
+  ...Object.fromEntries(ESP32_GPIOS.map((n) => [`GPIO${n}`, [String(n), `IO${n}`, `G${n}`, ...(n > 1 ? [`D${n}`] : []), ...(ESP32_ALSO[n] ?? [])]])),
+  EN: ['CHIPPU', 'RST'],
+  // A Raspberry Pi Pico's pins: GP15 is GPIO15, and GP26 to GP28 are ADC0 to ADC2. A bare 15 is
+  // not taken for GP15: Pico pinouts print the pins' own numbers, 1 to 40, beside them.
+  ...Object.fromEntries(PICO_GPS.map((n) => [`GP${n}`, [`GPIO${n}`, ...(n >= 26 ? [`ADC${n - 26}`] : [])]])),
+};
+
+// A chip's pieces number their names: 1CLK, 2CLK, or CLOCK1, CLOCK2. The number stays apart.
+function split(code: string, pin: CatalogPin): { unit: string; name: string } {
+  const front = /^([1-8])(?=[A-Z])(.+)$/.exec(code);
+  if (front) return { unit: front[1], name: front[2] };
+  const back = pin.unit !== undefined && pin.name.endsWith(String(pin.unit)) ? /^([A-Z]+)([1-8])$/.exec(code) : null;
+  return back ? { unit: back[2], name: back[1] } : { unit: '', name: code };
+}
+
+// The label is another name for this pin.
+export function otherName(label: string, pin: CatalogPin): boolean {
+  // Whole names first: "5V" is a name, not piece 5 of a chip.
+  if (SHORT_NAMES[normCode(pin.name)]?.includes(bare(normCode(label)))) return true;
+  const said = split(bare(normCode(label)), pin);
+  const mine = split(bare(normCode(pin.name)), pin);
+  if (said.unit !== mine.unit) return false;
+  return said.name === mine.name || !!SHORT_NAMES[mine.name]?.includes(said.name);
+}
+
+export const labelAgrees = (label: string, pin: CatalogPin) => labelNames(label, pin) || otherName(label, pin);
+
+// A name written short by leaving letters out: THRS for THRES, DSCH for DISCH. The first letter
+// stays, and the rest come in order.
+export function shortFor(label: string, name: string): boolean {
+  const a = bare(normCode(label));
+  const b = bare(normCode(name));
+  if (a.length < 2 || a.length >= b.length || a[0] !== b[0]) return false;
+  let i = 0;
+  for (const c of b) if (c === a[i]) i++;
+  return i === a.length;
+}
+
+// Same name, whichever way the line over it is printed.
+export const sameName = (label: string, pin: CatalogPin): boolean => barred(normCode(label)) === barred(normCode(pin.name));
+
+// A bare "+" or "-" inside an op-amp symbol marks its inputs, never its supply pins.
+export function labelNames(label: string, pin: CatalogPin): boolean {
+  const sign = normCode(label);
+  if (sign === '+' || sign === '-') return pin.type === 'input' && pin.name.endsWith(sign);
+  return labelMatches(label, pin.name) || !!pin.also?.some((n) => bare(normCode(n)) === bare(normCode(label)));
+}
+
+// The printed part number to a catalog entry: exact, one of the names it is also printed
+// as ("7400" -> "SN74LS00N"), or the catalog part with only a package suffix more
+// ("NE555" -> "NE555P"). Two or more candidates means no match.
+export function matchPart(printed: string, catalog: Catalog): { entry?: CatalogEntry; widened: boolean } {
+  const p = normCode(printed);
+  if (!p) return { widened: false };
+  const entries = catalog.entries();
+  const exact = entries.find((e) => normCode(e.id) === p || normCode(e.partNumber) === p);
+  if (exact) return { entry: exact, widened: false };
+  const named = entries.find((e) => e.printedAs?.some((n) => normCode(n) === p));
+  if (named) return { entry: named, widened: true };
+  const near = entries.filter((e) => {
+    const n = normCode(e.partNumber);
+    return n.startsWith(p) && /^[A-Z]{1,3}$/.test(n.slice(p.length));
+  });
+  if (near.length === 1) return { entry: near[0], widened: true };
+  if (near.length > 1) return { widened: false };
+  // Another maker's letters in front, another package's at the end. Not for transistors: there
+  // the letters can mean another order of the legs.
+  const stem = stemOf(p);
+  const same = stem ? entries.filter((e) => !LEGS_DIFFER.has(e.family ?? '') && [e.partNumber, ...(e.printedAs ?? [])].some((n) => stemOf(normCode(n)) === stem)) : [];
+  return same.length === 1 ? { entry: same[0], widened: true } : { widened: false };
+}
+
+// A chip drawn by what it does instead of its number ("8:1 MUX"): the one labs use for that. Only
+// where one chip is what nearly everyone means.
+const EIGHT_TO_ONE = '8(?:TO|[:X×/])?1';
+const SELECTOR = '(?:MUX|MULTIPLEXER|DATASELECTOR)';
+const BY_TASK: { said: RegExp; chip: string }[] = [{ said: new RegExp(`^(?:${EIGHT_TO_ONE}${SELECTOR}|${SELECTOR}${EIGHT_TO_ONE})$`), chip: '74151' }];
+
+export function usualChip(printed: string, catalog: Catalog): CatalogEntry | undefined {
+  const task = BY_TASK.find((t) => t.said.test(normCode(printed)));
+  return task ? matchPart(task.chip, catalog).entry : undefined;
+}
+
+const LEGS_DIFFER = new Set(['transistor', 'mosfet', 'jfet', 'scr', 'triac', 'put', 'ujt']);
+
+// What a chip is called whoever makes it: "DM74LS00N" and "SN74LS00D" are 74LS00, "TC74HC00AP"
+// is 74HC00, "HEF4011BP" is 4011, "L7805CV" is 7805. Any other name only loses the letters at
+// its end, unless they start with L: an LM317LZ is a smaller part than an LM317.
+function stemOf(p: string): string | undefined {
+  const ttl = /^(?:SN|DM|HD|MC|MM|CD|GD|IN|TC|M|N|T|F|U)?(74(?:LS|HC)?\d{2,3})A?[A-Z]{0,3}$/.exec(p);
+  if (ttl) return ttl[1];
+  const cmos = /^(?:CD|HEF|HCF|MC1|TC|MM|GD|M|K)?(4[05]\d{2})(?:UB|B|A)?[A-Z]{0,2}$/.exec(p);
+  if (cmos) return cmos[1];
+  const regulator = /^(?:LM|MC|UA|KA|L|NCP|NJM|TS)?(7[89](?:L|M)?\d{2})[A-Z]{0,3}$/.exec(p);
+  if (regulator) return regulator[1];
+  const other = /^([A-Z]{1,3}\d{2,4})(?!L)[A-Z]{1,3}$/.exec(p);
+  return other?.[1] ?? p;
+}
+
+// A 74 or 4000 series logic chip, whoever makes it.
+export const isLogicChip = (e: CatalogEntry): boolean => /^74|^4[05]\d{2}$/.test(stemOf(normCode(e.partNumber)) ?? '');
+
+// "U1", "U1 and U2", "U1, U2 and U3".
+export const listed = (items: string[]) => (items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`);
