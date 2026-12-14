@@ -12,7 +12,7 @@ import {has3D} from './scene/has3d.ts';
 import type {ViewMode} from './scene/BoardScene.ts';
 import {experiments,makeCircuit,simulate,pretty,blankMemory} from './lab-data.ts';
 import type {Experiment,Signals,Memory,Bit} from './lab-data.ts';
-import {testPoints} from './lab-test-points.ts';
+import {benchPlacement,testPoints,withInputJumpers} from './lab-test-points.ts';
 import {labExamples} from './lab-cases.ts';
 import type {TestFocus} from './lab-test-points.ts';
 import './lab.css';
@@ -28,7 +28,7 @@ const nameOf=(p:Point,l:Lettering)=>p.kind==='hole'?printedHole(p,l):p.kind==='s
 const palette=['#4a69a6','#a85420','#287f63','#8a5aad','#ae3e60','#567b33','#866625','#2d7b89'];
 const level=(v:Bit|undefined)=>v===0?'0':v===1?'1':'?';
 const pinLabel=(key:string)=>key==='Ci'?'Cᵢ (elde girişi)':key.startsWith('D')&&key.length===2&&/\d$/.test(key)?key:pretty(key);
-const states=[{value:0,label:'0',hint:'GND'},{value:1,label:'1',hint:'+5 V'},{value:null,label:'—',hint:'Bağlı değil'}] as const;
+const destinations=[{value:0,rail:'GND',hole:'zero'},{value:1,rail:'+5 V',hole:'one'}] as const;
 
 function Header({e}:{e?:Experiment}) {
   return <header className="lab-header">
@@ -91,7 +91,6 @@ function LabMap({p,steps,at,active,signals,e,rails,letters,onPick,inputs,focus,w
   const targets=wire?[wire.from,wire.to]:step?.targets??[];
   const wireCenter=wire?pointKey(wire[wireEnd]):null;
   const lampNet=Object.fromEntries(e.lamps.map((pair,i)=>['D'+(i+1),pair[1]]));
-  const physicalSwitch=Object.fromEntries(e.inputs.map((n,i)=>['SW'+(i+1),n]));
   const netColor=(n:string)=>p.supplies.some(s=>s.net===n&&s.volts===0)?'#253d3c':p.supplies.some(s=>s.net===n&&s.volts>0)?'#af4845':palette[[...n].reduce((a,c)=>a+c.charCodeAt(0),0)%palette.length];
   const extent=x(p.board.columns)+34;
   const edges=railColumns(p.board);
@@ -126,18 +125,22 @@ function LabMap({p,steps,at,active,signals,e,rails,letters,onPick,inputs,focus,w
     {p.jumpers.map(j=>{
       const [a,b]=[xy(j.from),xy(j.to)], hot=j.id===active||j.id===step?.item?.id;
       const d='M '+a.join(' ')+' Q '+((a[0]+b[0])/2+((j.id.charCodeAt(j.id.length-1)%7)-3)*3)+' '+((a[1]+b[1])/2-4)+' '+b.join(' ');
-      return <g key={j.id} data-jumper={j.id} onClick={()=>onPick(j.id)} style={{cursor:'pointer'}} opacity={hot?1:active?0.27:(all||visible.has(j.id)?0.93:0.22)}>
-        <title>{pretty(j.net)}: {nameOf(j.from,letters)} → {nameOf(j.to,letters)}</title>
+      const inputLead=j.id.startsWith('input-jumper-');
+      if(inputLead&&!all)return null;
+      return <g key={j.id} data-jumper={j.id} data-input-jumper={inputLead?j.net:undefined}
+        data-connected-hole={inputLead?nameOf(j.to,letters):undefined} onClick={inputLead?undefined:()=>onPick(j.id)}
+        style={inputLead?{pointerEvents:'none'}:{cursor:'pointer'}} opacity={hot?1:active?0.27:(all||visible.has(j.id)?0.93:0.22)}>
+        <title>{pretty(j.net)}{inputLead?' test kablosu':''}: {nameOf(j.from,letters)} → {nameOf(j.to,letters)}</title>
         <path d={d} stroke="transparent" strokeWidth="10" fill="none"/>
         {hot&&<path d={d} stroke="#b5e8a1" strokeWidth="7" fill="none"/>}
-        <path d={d} stroke={netColor(j.net)} strokeWidth={hot?3:1.85} strokeLinecap="round" fill="none"/>
+        <path d={d} stroke={inputLead?'#a75118':netColor(j.net)} strokeWidth={inputLead?3.35:hot?3:1.85} strokeLinecap="round" fill="none"/>
       </g>;
     })}
     {p.ics.map(u=>{
       const pp=u.pins.map(k=>xy(k.hole)), x1=Math.min(...pp.map(v=>v[0])),x2=Math.max(...pp.map(v=>v[0])), y1=Math.min(...pp.map(v=>v[1])),y2=Math.max(...pp.map(v=>v[1]));
       const isDIP=u.package.type==='DIP';
       const width=x2-x1+14, cy=(y1+y2)/2;
-      const label=physicalSwitch[u.ref]??u.part.replace(/^SN|^CD|LS|AN$|N$|BE$/g,'');
+      const label=u.part.replace(/^SN|^CD|LS|AN$|N$|BE$/g,'');
       return <g key={u.ref} opacity={all||visible.has(u.ref)||step?.item?.id===u.ref?1:0.30}>
         <title>{u.ref} · {u.part}</title>
         {pp.map(([a,b],i)=><rect key={i} x={a-1.5} y={b-3} width="3" height="6" fill="#7a8987"/>)}
@@ -166,7 +169,7 @@ function LabMap({p,steps,at,active,signals,e,rails,letters,onPick,inputs,focus,w
       const [a,b]=xy(input.com), txt=pretty(input.net), width=Math.max(24,10+txt.length*5);
       if(focus?.points.some(t=>pointKey(t.hole)===pointKey(input.com)))return null;
       return <g className="lab-map-pin" key={input.net} data-com={input.net}>
-        <title>{txt} · COM · {nameOf(input.com,letters)}</title>
+        <title>{txt} · giriş deliği · {nameOf(input.com,letters)}</title>
         <circle cx={a} cy={b} r="5" fill="#fff8dc" stroke="#964c13" strokeWidth="2"/>
         <path d={'M'+a+' '+(b+5)+' v12'} stroke="#964c13" strokeWidth="1.4"/>
         <rect x={a-width/2} y={b+17} width={width} height="14" rx="4" fill="#713a16"/>
@@ -208,25 +211,37 @@ function Workbench({e,data}:{e:Experiment;data:ReturnType<typeof prepare>}){
  const [wireEnd,setWireEnd]=useState<'from'|'to'>('from');
  const [state,setState]=useState<{inputs:Signals; memory:Memory}>(()=>({inputs:Object.fromEntries(e.inputs.map(n=>[n,n==='In'?1:0])),memory:blankMemory}));
  const signals=simulate(e,state.inputs,state.memory);
- const edit=(change:Partial<Signals>)=>setState((old)=>{const now=simulate(e,old.inputs,old.memory);return {inputs:{...old.inputs,...change} as Signals,memory:{Q:now.Q??null,Qn:now.Qn??null}};});
+ const edit=(change:Partial<Signals>)=>{
+   setStep(null);setSelected(null);
+   setState((old)=>{const now=simulate(e,old.inputs,old.memory);return {inputs:{...old.inputs,...change} as Signals,memory:{Q:now.Q??null,Qn:now.Qn??null}};});
+ };
  const rails=useMemo(()=>({...BASE_RAILS,bottom}),[bottom]);
- const steps=useMemo(()=>buildSteps(data.circuit,catalog,data.placement,rails,letters),[data,rails,letters]);
+ const points=useMemo(()=>testPoints(e,data.placement),[e,data]);
+ const bench=useMemo(()=>benchPlacement(data.placement,points),[data,points]);
+ const wired=useMemo(()=>withInputJumpers(bench,points,state.inputs),[bench,points,state.inputs]);
+ const steps=useMemo(()=>{
+   const generated=buildSteps({...data.circuit,terminals:[]},catalog,bench,rails,letters);
+   const insert=generated.findIndex(s=>s.group==='Check');
+   generated.splice(insert,0,{group:'Check',title:'Giriş kablolarını tak',
+     detail:'Besleme kapalıyken her girişe bir kablo tak. Bir uç giriş deliğinde, diğer uç 0 (GND) veya 1 (+5 V) deliğinde olsun.',
+     at:[],notes:['İki hedef deliği birbirine bağlama.'],targets:[]});
+   return generated;
+ },[data,bench,rails,letters]);
  const finished=Object.fromEntries(e.lamps.flatMap(([,label],i)=>signals[label]===1?[['D'+(i+1),{kind:'on'} as LedBehaviour]]:[]));
  const sceneSteps=useMemo(()=>steps.map((s,i)=>i!==steps.length-1?s:{...s,finish:{leds:finished,see:[],look:[]}}),[steps,JSON.stringify(finished)]);
  const at=step??steps.length-1;
  const highlight=step!==null?steps[at]:null;
- const picked=data.placement.jumpers.find(w=>w.id===selected);
+ const picked=bench.jumpers.find(w=>w.id===selected);
  const pick=(id:string)=>{setFocus(null);setStep(null);setWireEnd('from');setSelected(id===selected?null:id);};
  const begin=()=>{setFocus(null);setSelected(null);setStep(0);};
  const reveal=(target:TestFocus)=>{setStep(null);setSelected(null);setShow('map');setFocus(target);};
- const points=useMemo(()=>testPoints(e,data.placement),[e,data]);
  const coordinate=(p:Point)=>nameOf(p,letters);
  const example=labExamples[e.id];
  const readout=(v:Signals)=>Object.entries(v).map(([n,b])=>pinLabel(n)+'='+level(b)).join(' · ');
  const printedBoard=useMemo(()=>(
-   <LabMap p={data.placement} steps={steps} at={steps.length-1} active={null} signals={simulate(e,example.inputs)}
+   <LabMap p={withInputJumpers(bench,points,example.inputs)} steps={steps} at={steps.length-1} active={null} signals={simulate(e,example.inputs)}
      e={e} rails={rails} letters={letters} onPick={()=>{}} inputs={points.inputs} focus={null} wireEnd="from"/>
- ),[data,steps,e,example,rails,letters,points]);
+ ),[bench,steps,e,example,rails,letters,points]);
  const pip=(v:Bit, n:string)=> <b className={'lab-bit bit-'+level(v)} title={v===null?'Belirsiz':undefined} aria-label={pretty(n)+': '+(v===null?'belirsiz':v)}>{level(v)}</b>;
  const print=()=>{setShow('map');setStep(null);setSelected(null);setFocus(null);setTimeout(()=>window.print(),80);};
  const truth=e.memory?[]:Array.from({length:2**e.inputs.length},(_,m)=>Object.fromEntries(e.inputs.map((k,i)=>[k,((m>>(e.inputs.length-1-i))&1) as Bit])));
@@ -240,12 +255,16 @@ function Workbench({e,data}:{e:Experiment;data:ReturnType<typeof prepare>}){
    {e.notes.length>0&&<aside className="lab-note"><b>Föy notu</b>{e.notes.map(n=><p key={n}>{n}</p>)}</aside>}
    <section className="lab-bench" aria-label="Çalışma masası">
     <section className="lab-test" aria-labelledby="lab-test-title">
-     <div className="lab-test-header"><div><p className="lab-kicker">DİJİTAL TEST</p><h2 id="lab-test-title">Girişleri test et</h2></div><p>0 = GND · 1 = +5 V · — = bağlı değil</p></div>
+     <div className="lab-test-header"><div><p className="lab-kicker">DİJİTAL TEST</p><h2 id="lab-test-title">Giriş kabloları</h2></div><p>Kablonun diğer ucunu takacağın deliği seç.</p></div>
      <div className="lab-test-grid">
       {points.inputs.map(t=><div className="lab-input-card" key={t.net}>
-       <div className="lab-input-head"><strong>{pinLabel(t.net)}</strong><button type="button" aria-label={pinLabel(t.net)+' test noktasını planda göster'} onClick={()=>reveal({label:pinLabel(t.net),center:t.com,points:[{label:pretty(t.net)+' · COM',hole:t.com},{label:'0',hole:t.zero},{label:'1',hole:t.one}]})}>Planda göster</button></div>
-       <div className="lab-input-actions" role="group" aria-label={pinLabel(t.net)+' girişi'}>{states.map(s=><button key={s.label} type="button" title={s.hint} aria-label={pretty(t.net)+' · '+(s.value===null?'bağlı değil':s.label+' '+s.hint)} aria-pressed={state.inputs[t.net]===s.value} onClick={()=>edit({[t.net]:s.value})}>{s.label}</button>)}</div>
-       <div className="lab-coordinates" aria-label={pretty(t.net)+' jumper delikleri'}><span>COM <code>{coordinate(t.com)}</code></span><span>0 <code>{coordinate(t.zero)}</code></span><span>1 <code>{coordinate(t.one)}</code></span></div>
+       <div className="lab-input-head"><strong>{pinLabel(t.net)}</strong><button type="button" aria-label={pinLabel(t.net)+' test noktasını planda göster'} onClick={()=>reveal({label:pinLabel(t.net),center:t.com,points:[{label:pretty(t.net)+' · Giriş',hole:t.com},{label:'0',hole:t.zero},{label:'1',hole:t.one}]})}>Planda göster</button></div>
+       <p className="lab-coordinates">Giriş ucu <code>{coordinate(t.com)}</code></p>
+       <div className="lab-input-actions" role="group" aria-label={pinLabel(t.net)+' kablo hedefi'}>{destinations.map(d=><button key={d.value} type="button"
+         aria-label={pretty(t.net)+' kablosunu '+coordinate(d.hole==='zero'?t.zero:t.one)+' deliğine tak · '+d.value+' '+d.rail}
+         aria-pressed={state.inputs[t.net]===d.value} onClick={()=>edit({[t.net]:d.value})}>
+         <b>{coordinate(d.hole==='zero'?t.zero:t.one)}</b><small>{d.value} · {d.rail}</small>
+       </button>)}</div>
       </div>)}
      </div>
      <div className="lab-result"><b>Çıkışlar</b><div className="lab-outputs" aria-live="polite">{e.outputs.map(n=><span key={n}>{pinLabel(n)} {pip(signals[n],n)}</span>)}</div>
@@ -255,7 +274,7 @@ function Workbench({e,data}:{e:Experiment;data:ReturnType<typeof prepare>}){
       <div><strong>Örnek kontrol</strong><p>{readout(example.inputs)} → <b>{readout(example.outputs)}</b></p></div>
       <button type="button" onClick={()=>edit(example.inputs)}>Örneği dene</button>
      </div>
-     <p className="lab-test-hint">Gerçek devrede anahtar yoksa, besleme kapalıyken COM’dan 0 veya 1 deliğine tek kablo tak. İkisine birden takma. <a href="#olcum">Çıkış nereden ölçülür?</a></p>
+     <p className="lab-test-hint">Gerçek devrede anahtar gerekmez. Besleme kapalıyken bir ucu giriş deliğinde bırak, diğer ucu 0 (GND) veya 1 (+5 V) deliğine taşı. Boşta kalan uç 0 değildir. <a href="#olcum">Çıkış nereden ölçülür?</a></p>
     </section>
     <div className="lab-bar">
      <div className="lab-view-buttons" role="group" aria-label="Görünüm">
@@ -270,9 +289,9 @@ function Workbench({e,data}:{e:Experiment;data:ReturnType<typeof prepare>}){
      </div>
     </div>
     <div className="lab-board-content">
-     {show==='map'?<LabMap p={data.placement} steps={steps} at={at} active={selected} signals={signals} e={e} rails={rails} letters={letters} onPick={pick} inputs={points.inputs} focus={focus} wireEnd={wireEnd}/>:
+     {show==='map'?<LabMap p={wired} steps={steps} at={at} active={selected} signals={signals} e={e} rails={rails} letters={letters} onPick={pick} inputs={points.inputs} focus={focus} wireEnd={wireEnd}/>:
       <div className="lab-3d scene-panel" data-available={has3D?'yes':'no'}>
-       <SceneView placement={data.placement} steps={sceneSteps} index={at} view={view} rails={rails} lettering={letters}/>
+       <SceneView placement={wired} steps={sceneSteps} index={at} view={view} rails={rails} lettering={letters}/>
        {!has3D&&<button className="lab-3d-fallback" onClick={()=>setShow('map')}>Doğrulanmış üstten planı aç</button>}
       </div>}
     </div>
@@ -283,9 +302,9 @@ function Workbench({e,data}:{e:Experiment;data:ReturnType<typeof prepare>}){
 
    <div className="lab-print-board">{printedBoard}</div>
    <section className="lab-print-check" aria-label="Yazdırılabilir test noktaları">
-    <div><h2>Giriş kabloları</h2><table><thead><tr><th>Giriş</th><th>COM</th><th>0 · GND</th><th>1 · +5 V</th></tr></thead><tbody>{points.inputs.map(t=><tr key={t.net}><th>{pretty(t.net)}</th><td>{coordinate(t.com)}</td><td>{coordinate(t.zero)}</td><td>{coordinate(t.one)}</td></tr>)}</tbody></table></div>
+    <div><h2>Giriş kabloları</h2><table><thead><tr><th>Giriş</th><th>Giriş ucu</th><th>0 · GND</th><th>1 · +5 V</th></tr></thead><tbody>{points.inputs.map(t=><tr key={t.net}><th>{pretty(t.net)}</th><td>{coordinate(t.com)}</td><td>{coordinate(t.zero)}</td><td>{coordinate(t.one)}</td></tr>)}</tbody></table></div>
     <div><h2>Çıkış ölçümü</h2><table><thead><tr><th>Çıkış</th><th>Entegre / pin</th><th>Prob deliği</th></tr></thead><tbody>{points.outputs.map(t=><tr key={t.net}><th>{pinLabel(t.net)}</th><td>{t.ref} · {t.number}</td><td>{t.probe?coordinate(t.probe):'Pimden ölç'}</td></tr>)}</tbody></table></div>
-    <p><b>Örnek:</b> {readout(example.inputs)} → {readout(example.outputs)}. Besleme kapalıyken her COM’u yalnızca bir uca bağla. Çıkışı GND referanslı lojik probla kontrol et; ilk testte 390 Ω çıkış LED dallarını takma.</p>
+    <p><b>Örnek:</b> {readout(example.inputs)} → {readout(example.outputs)}. Besleme kapalıyken her giriş kablosunu yalnızca bir hedef deliğe tak. Çıkışı GND referanslı lojik probla kontrol et; ilk testte 390 Ω çıkış LED dallarını takma.</p>
    </section>
 
    <section className="lab-guide" aria-label="Adım adım kurulum">
@@ -316,7 +335,7 @@ function Workbench({e,data}:{e:Experiment;data:ReturnType<typeof prepare>}){
     </section>
     <section className="lab-box">
       <p className="lab-kicker">TEZGAHTA</p><h2>Parçalar ve uçlar</h2>
-      <div className="lab-kit">{kit.map((k,i)=><span key={i}>{k.count} × {k.label}</span>)}</div>
+      <div className="lab-kit">{kit.map((k,i)=><span key={i}>{k.count} × {k.label}</span>)}<span>{points.inputs.length} × Giriş test kablosu</span></div>
       <p className="lab-subnote">100 nF besleme kondansatörleri ve kullanılmayan girişlerin GND bağlantıları güvenilir kurulum için eklenmiştir; föyün işlevini değiştirmez.</p>
       <section id="olcum" className="lab-measure" aria-labelledby="lab-measure-head">
        <h3 id="lab-measure-head">Çıkış ölçüm noktaları</h3>

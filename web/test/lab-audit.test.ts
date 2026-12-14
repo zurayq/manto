@@ -10,7 +10,7 @@ import type {Circuit} from '../../core/src/circuit.ts';
 import {experiments,makeCircuit,simulate,blankMemory} from '../src/lab-data.ts';
 import type {Bit,Experiment,Memory,Signals} from '../src/lab-data.ts';
 import {labExamples} from '../src/lab-cases.ts';
-import {testPoints} from '../src/lab-test-points.ts';
+import {benchPlacement,testPoints,withInputJumpers} from '../src/lab-test-points.ts';
 
 const dir=new URL('../../catalog/parts/',import.meta.url);
 const catalog=createCatalog(readdirSync(dir).filter(n=>n.endsWith('.json')).map(n=>JSON.parse(readFileSync(new URL(n,dir),'utf8'))),{minReviews:2});
@@ -55,7 +55,7 @@ function known(e:Experiment,s:Signals,p:Memory):Bit[] {
 const actual=(e:Experiment,s:Signals,p:Memory=blankMemory)=>{const y=simulate(e,s,p);return e.outputs.map(n=>y[n]);};
 
 type Unwired = {split:string[];merged:string[];roots:Map<string,string[]>};
-function continuity(c:Circuit,p:Placement):Unwired{
+function continuity(c:Circuit,p:Placement,extraPoints:ReadonlyMap<string,Point>=new Map()):Unwired{
   const parent=new Map<string,string>();
   const root=(k:string):string=>{
     const up=parent.get(k);
@@ -64,7 +64,7 @@ function continuity(c:Circuit,p:Placement):Unwired{
   };
   const physical=(x:Point):string=>x.kind==='hole'?'s:'+stripKey(x):x.kind==='rail'?'r:'+x.rail+':'+(p.board.splitRails?(x.col<railMiddle(p.board)?'left':'right'):'solid'):'x:'+pointKey(x);
   for(const w of p.jumpers)parent.set(root(physical(w.from)),root(physical(w.to)));
-  const points=new Map<string,Point>();
+  const points=new Map<string,Point>(extraPoints);
   for(const ic of p.ics)for(const pin of ic.pins)points.set(ic.ref+'.'+pin.name,pin.hole);
   for(const part of p.parts)for(const leg of part.legs)points.set(part.ref+'.'+leg.pin,leg.hole);
   const roots=new Map<string,string[]>();
@@ -208,5 +208,41 @@ for(const e of experiments){
     assert.deepEqual(Object.keys(demo.outputs),e.outputs);
     assert.deepEqual(known(e,demo.inputs,blankMemory),Object.values(demo.outputs));
     assert.deepEqual(actual(e,demo.inputs,blankMemory),Object.values(demo.outputs));
+  });
+
+  check(11,'no switch in the bench plan; one real jumper per input and no rail short',()=>{
+    const bench=benchPlacement(p,pts);
+    assert.deepEqual(bench.ics.map(u=>u.part),e.chips);
+    assert.deepEqual(bench.jumpers,p.jumpers);
+    const pads=new Map<string,Point>();
+    for(const t of pts.inputs){
+      const sw=p.ics.find(u=>u.ref===t.ref)!;
+      for(const pin of sw.pins)pads.set(sw.ref+'.'+pin.name,pin.hole);
+    }
+    const occupied=new Set([
+      ...bench.ics.flatMap(u=>u.pins.map(pin=>pin.hole)),...bench.parts.flatMap(p=>p.legs.map(l=>l.hole)),
+      ...bench.jumpers.flatMap(j=>[j.from,j.to]),
+    ].map(pointKey));
+    assert.equal(new Set([...pads.values()].map(pointKey)).size,pts.inputs.length*3);
+    for(const pad of pads.values())assert(!occupied.has(pointKey(pad)),'target hole is free');
+    for(const row of range(e.inputs,ternary)){
+      const wired=withInputJumpers(bench,pts,row);
+      const movable=wired.jumpers.slice(bench.jumpers.length);
+      assert.equal(movable.length,Object.values(row).filter(bit=>bit!==null).length);
+      const state=continuity(c,wired,pads);
+      const low=state.roots.get('GND')![0], high=state.roots.get('VCC')![0];
+      assert.notEqual(low,high,word(row)+' must not short the two rails');
+      assert.deepEqual(state.split,[]);
+      for(const t of pts.inputs){
+        const bit=row[t.net], wire=movable.find(x=>x.net===t.net), root=state.roots.get(t.net)![0];
+        if(bit===null){assert(!wire);assert(root!==low&&root!==high);}
+        else{
+          assert(wire);
+          assert.deepEqual(wire.from,t.com);
+          assert.deepEqual(wire.to,bit===0?t.zero:t.one);
+          assert.equal(root,bit===0?low:high);
+        }
+      }
+    }
   });
 }

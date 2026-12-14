@@ -25,8 +25,9 @@
 .lab-test-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:8px;margin:8px 0}
 .lab-input-card{min-width:0;background:white;border:1px solid #c4d7c8;border-radius:10px;padding:9px}
 .lab-input-head strong{font-size:14px}.lab-input-head button,.lab-result>button{padding:4px 7px;background:#f5faf1;color:#145940;border:1px solid #bdcdbd;border-radius:6px;min-height:32px;font-size:11px;font-weight:730;cursor:pointer}
-.lab-input-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin:6px 0}
-.lab-input-actions button{min-height:44px;border:1px solid #becdc0;border-radius:7px;background:#f8faf5;color:#1e4236;font-weight:790;cursor:pointer}
+.lab-input-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;margin:5px 0 0}
+.lab-input-actions button{display:grid;place-content:center;line-height:1.13;padding:3px 2px;min-height:44px;border:1px solid #becdc0;border-radius:7px;background:#f8faf5;color:#1e4236;font-weight:790;cursor:pointer}
+.lab-input-actions button b{font-family:ui-monospace,monospace;font-size:13px}.lab-input-actions button small{font-size:10px;font-weight:650;margin-top:2px}
 .lab-input-actions button[aria-pressed=true]{background:#14634c;border-color:#14634c;color:white}
 .lab-coordinates{display:flex;gap:4px 8px;flex-wrap:wrap;font-size:11px;color:#304b3f}.lab-coordinates code,.lab-measure code{font-size:12px;font-weight:800;color:#153b2d}
 .lab-result{justify-content:flex-start;font-size:13px;margin-bottom:6px}.lab-result .lab-outputs{margin-top:0}
