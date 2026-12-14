@@ -13,7 +13,7 @@ No original lab PDF, user data, secrets, hosted API, analytics or paid services 
 - To open the included built site on your computer, run `node preview.mjs` and open http://127.0.0.1:4173. No download of dependencies is needed for this preview.
 - For source development and rebuilding, use Node >=22.18 and run `npm ci`.
 - `npm run dev` serves the Vite development site.
-- `npm run test:lab` checks the six transcriptions, gate equations and board verification.
+- `npm run test:lab` runs the core lab checks and ten separate accuracy checks for each experiment. See [Mantık Lab verification](docs/mantik-lab-verification.md).
 - `npm run build` type-checks and builds `web/dist` with the static home, six experiment pages, source and license.
 - On Vercel use the repository root and the included `vercel.json`. Start with Preview; check all six deep links and both views before assigning a production domain. No keys are required.
 

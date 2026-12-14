@@ -13,6 +13,7 @@ import type {ViewMode} from './scene/BoardScene.ts';
 import {experiments,makeCircuit,simulate,pretty,blankMemory} from './lab-data.ts';
 import type {Experiment,Signals,Memory,Bit} from './lab-data.ts';
 import {testPoints} from './lab-test-points.ts';
+import {labExamples} from './lab-cases.ts';
 import type {TestFocus} from './lab-test-points.ts';
 import './lab.css';
 
@@ -74,10 +75,10 @@ function Home(){
  </div>;
 }
 
-function LabMap({p,steps,at,active,signals,e,rails,letters,onPick,inputs,focus}:{
+function LabMap({p,steps,at,active,signals,e,rails,letters,onPick,inputs,focus,wireEnd}:{
   p:Placement;steps:BuildStep[];at:number;active:string|null;signals:Signals;e:Experiment;
   rails:RailOrder;letters:Lettering;onPick:(id:string)=>void;
-  inputs:ReturnType<typeof testPoints>['inputs'];focus:TestFocus|null;
+  inputs:ReturnType<typeof testPoints>['inputs'];focus:TestFocus|null;wireEnd:'from'|'to';
 }){
   const x=(col:number)=>40+(col-1)*17;
   const y=(row:number)=>62+15*row;
@@ -86,7 +87,9 @@ function LabMap({p,steps,at,active,signals,e,rails,letters,onPick,inputs,focus}:
   const visible=new Set(steps.slice(0,at+1).flatMap(v=>v.item?.id??[]));
   const all=at===steps.length-1||steps[at]?.group==='Check';
   const step=all?null:steps[at];
-  const targets=active?p.jumpers.filter(j=>j.id===active).flatMap(j=>[j.from,j.to]):step?.targets??[];
+  const wire=p.jumpers.find(j=>j.id===active);
+  const targets=wire?[wire.from,wire.to]:step?.targets??[];
+  const wireCenter=wire?pointKey(wire[wireEnd]):null;
   const lampNet=Object.fromEntries(e.lamps.map((pair,i)=>['D'+(i+1),pair[1]]));
   const physicalSwitch=Object.fromEntries(e.inputs.map((n,i)=>['SW'+(i+1),n]));
   const netColor=(n:string)=>p.supplies.some(s=>s.net===n&&s.volts===0)?'#253d3c':p.supplies.some(s=>s.net===n&&s.volts>0)?'#af4845':palette[[...n].reduce((a,c)=>a+c.charCodeAt(0),0)%palette.length];
@@ -96,11 +99,11 @@ function LabMap({p,steps,at,active,signals,e,rails,letters,onPick,inputs,focus}:
   const centerMarker=useRef<SVGGElement>(null);
   useEffect(()=>{
     const box=scroller.current, mark=centerMarker.current;
-    if(!box||!mark||!focus)return;
+    if(!box||!mark||(!focus&&!active))return;
     box.scrollIntoView({block:'nearest',inline:'nearest'});
     const a=box.getBoundingClientRect(), b=mark.getBoundingClientRect();
     box.scrollLeft+=b.left+b.width/2-a.left-a.width/2;
-  },[focus]);
+  },[focus,active,wireEnd]);
   return <div ref={scroller} className="lab-map-scroll" tabIndex={0} aria-label="Yatay kaydırılabilir breadboard planı">
   <svg className="lab-map" viewBox={'0 0 '+extent+' 300'} role="img" aria-label={'Deney '+e.id+' üstten breadboard planı'}>
     <rect x="12" y="4" width={extent-24} height="286" rx="11" fill="#fdfdf5" stroke="#c1d3c8"/>
@@ -158,15 +161,15 @@ function LabMap({p,steps,at,active,signals,e,rails,letters,onPick,inputs,focus}:
         <text x={mid[0]} y={mid[1]-7} textAnchor="middle" fontSize="8.5" fill="#2e4e42" stroke="#fdfdf5" strokeWidth="2.4" paintOrder="stroke" fontWeight="700">{signal?pretty(signal):c.ref}</text>
       </g>;
     })}
-    {targets.map(t=>{const [a,b]=xy(t);return <g key={pointKey(t)}><circle cx={a} cy={b} r="6.8" stroke="#117f52" strokeWidth="1.6" fill="#b4efae99"/><text x={a} y={b-8} textAnchor="middle" fontSize="9" fill="#14543e" stroke="#fdfdf5" strokeWidth="3" paintOrder="stroke" fontWeight="750">{nameOf(t,letters)}</text></g>;})}
+    {targets.map(t=>{const [a,b]=xy(t);return <g key={pointKey(t)} ref={pointKey(t)===wireCenter?centerMarker:undefined} data-wire-point={wire?nameOf(t,letters):undefined}><circle cx={a} cy={b} r="6.8" stroke="#117f52" strokeWidth="1.6" fill="#b4efae99"/><text x={a} y={b-8} textAnchor="middle" fontSize="9" fill="#14543e" stroke="#fdfdf5" strokeWidth="3" paintOrder="stroke" fontWeight="750">{nameOf(t,letters)}</text></g>;})}
     {all&&inputs.map(input=>{
-      const [a,b]=xy(input.com), txt=pretty(input.net);
+      const [a,b]=xy(input.com), txt=pretty(input.net), width=Math.max(24,10+txt.length*5);
       if(focus?.points.some(t=>pointKey(t.hole)===pointKey(input.com)))return null;
       return <g className="lab-map-pin" key={input.net} data-com={input.net}>
         <title>{txt} · COM · {nameOf(input.com,letters)}</title>
         <circle cx={a} cy={b} r="5" fill="#fff8dc" stroke="#964c13" strokeWidth="2"/>
         <path d={'M'+a+' '+(b+5)+' v12'} stroke="#964c13" strokeWidth="1.4"/>
-        <rect x={a-12} y={b+17} width="24" height="14" rx="4" fill="#713a16"/>
+        <rect x={a-width/2} y={b+17} width={width} height="14" rx="4" fill="#713a16"/>
         <text x={a} y={b+27} textAnchor="middle" fill="white" fontSize="9.5" fontWeight="800">{txt}</text>
       </g>;
     })}
@@ -202,6 +205,7 @@ function Workbench({e,data}:{e:Experiment;data:ReturnType<typeof prepare>}){
  const [bottom,setBottom]=useState<RailOrder['bottom']>(BASE_RAILS.bottom);
  const [selected,setSelected]=useState<string|null>(null);
  const [focus,setFocus]=useState<TestFocus|null>(null);
+ const [wireEnd,setWireEnd]=useState<'from'|'to'>('from');
  const [state,setState]=useState<{inputs:Signals; memory:Memory}>(()=>({inputs:Object.fromEntries(e.inputs.map(n=>[n,n==='In'?1:0])),memory:blankMemory}));
  const signals=simulate(e,state.inputs,state.memory);
  const edit=(change:Partial<Signals>)=>setState((old)=>{const now=simulate(e,old.inputs,old.memory);return {inputs:{...old.inputs,...change} as Signals,memory:{Q:now.Q??null,Qn:now.Qn??null}};});
@@ -212,11 +216,17 @@ function Workbench({e,data}:{e:Experiment;data:ReturnType<typeof prepare>}){
  const at=step??steps.length-1;
  const highlight=step!==null?steps[at]:null;
  const picked=data.placement.jumpers.find(w=>w.id===selected);
- const pick=(id:string)=>{setFocus(null);setStep(null);setSelected(id===selected?null:id);};
+ const pick=(id:string)=>{setFocus(null);setStep(null);setWireEnd('from');setSelected(id===selected?null:id);};
  const begin=()=>{setFocus(null);setSelected(null);setStep(0);};
  const reveal=(target:TestFocus)=>{setStep(null);setSelected(null);setShow('map');setFocus(target);};
  const points=useMemo(()=>testPoints(e,data.placement),[e,data]);
  const coordinate=(p:Point)=>nameOf(p,letters);
+ const example=labExamples[e.id];
+ const readout=(v:Signals)=>Object.entries(v).map(([n,b])=>pinLabel(n)+'='+level(b)).join(' · ');
+ const printedBoard=useMemo(()=>(
+   <LabMap p={data.placement} steps={steps} at={steps.length-1} active={null} signals={simulate(e,example.inputs)}
+     e={e} rails={rails} letters={letters} onPick={()=>{}} inputs={points.inputs} focus={null} wireEnd="from"/>
+ ),[data,steps,e,example,rails,letters,points]);
  const pip=(v:Bit, n:string)=> <b className={'lab-bit bit-'+level(v)} title={v===null?'Belirsiz':undefined} aria-label={pretty(n)+': '+(v===null?'belirsiz':v)}>{level(v)}</b>;
  const print=()=>{setShow('map');setStep(null);setSelected(null);setFocus(null);setTimeout(()=>window.print(),80);};
  const truth=e.memory?[]:Array.from({length:2**e.inputs.length},(_,m)=>Object.fromEntries(e.inputs.map((k,i)=>[k,((m>>(e.inputs.length-1-i))&1) as Bit])));
@@ -241,6 +251,10 @@ function Workbench({e,data}:{e:Experiment;data:ReturnType<typeof prepare>}){
      <div className="lab-result"><b>Çıkışlar</b><div className="lab-outputs" aria-live="polite">{e.outputs.map(n=><span key={n}>{pinLabel(n)} {pip(signals[n],n)}</span>)}</div>
       {e.memory&&<button type="button" onClick={()=>setState({inputs:Object.fromEntries(e.inputs.map(n=>[n,0])),memory:blankMemory})}>Durumu sıfırla</button>}
      </div>
+     <div className="lab-quick-test">
+      <div><strong>Örnek kontrol</strong><p>{readout(example.inputs)} → <b>{readout(example.outputs)}</b></p></div>
+      <button type="button" onClick={()=>edit(example.inputs)}>Örneği dene</button>
+     </div>
      <p className="lab-test-hint">Gerçek devrede anahtar yoksa, besleme kapalıyken COM’dan 0 veya 1 deliğine tek kablo tak. İkisine birden takma. <a href="#olcum">Çıkış nereden ölçülür?</a></p>
     </section>
     <div className="lab-bar">
@@ -256,13 +270,22 @@ function Workbench({e,data}:{e:Experiment;data:ReturnType<typeof prepare>}){
      </div>
     </div>
     <div className="lab-board-content">
-     {show==='map'?<LabMap p={data.placement} steps={steps} at={at} active={selected} signals={signals} e={e} rails={rails} letters={letters} onPick={pick} inputs={points.inputs} focus={focus}/>:
+     {show==='map'?<LabMap p={data.placement} steps={steps} at={at} active={selected} signals={signals} e={e} rails={rails} letters={letters} onPick={pick} inputs={points.inputs} focus={focus} wireEnd={wireEnd}/>:
       <div className="lab-3d scene-panel" data-available={has3D?'yes':'no'}>
        <SceneView placement={data.placement} steps={sceneSteps} index={at} view={view} rails={rails} lettering={letters}/>
        {!has3D&&<button className="lab-3d-fallback" onClick={()=>setShow('map')}>Doğrulanmış üstten planı aç</button>}
       </div>}
     </div>
-    <div className="lab-board-foot"><span><i className="supply-red"/> +5 V</span><span><i className="supply-black"/> GND</span><span>Ray konumu sütun numarasıyla gösterilir.</span>{focus&&show==='map'&&<strong aria-live="polite">{focus.label}: {focus.points.map(t=>t.label+' '+coordinate(t.hole)).join(' · ')}</strong>}{picked&&<strong aria-live="polite">{pretty(picked.net)}: {pointLabels(picked)}</strong>}</div>
+    <div className="lab-board-foot"><span><i className="supply-red"/> +5 V</span><span><i className="supply-black"/> GND</span><span>Ray konumu sütun numarasıyla gösterilir.</span>{focus&&show==='map'&&<strong aria-live="polite">{focus.label}: {focus.points.map(t=>t.label+' '+coordinate(t.hole)).join(' · ')}</strong>}{picked&&show==='map'&&<div className="lab-wire-focus"><strong aria-live="polite">{pretty(picked.net)}: {pointLabels(picked)}</strong><div role="group" aria-label="Kablo uçları">
+       {(['from','to'] as const).map((end,i)=><button type="button" key={end} aria-pressed={wireEnd===end} onClick={()=>setWireEnd(end)}>Uç {i+1} · {coordinate(picked[end])}</button>)}
+    </div></div>}</div>
+   </section>
+
+   <div className="lab-print-board">{printedBoard}</div>
+   <section className="lab-print-check" aria-label="Yazdırılabilir test noktaları">
+    <div><h2>Giriş kabloları</h2><table><thead><tr><th>Giriş</th><th>COM</th><th>0 · GND</th><th>1 · +5 V</th></tr></thead><tbody>{points.inputs.map(t=><tr key={t.net}><th>{pretty(t.net)}</th><td>{coordinate(t.com)}</td><td>{coordinate(t.zero)}</td><td>{coordinate(t.one)}</td></tr>)}</tbody></table></div>
+    <div><h2>Çıkış ölçümü</h2><table><thead><tr><th>Çıkış</th><th>Entegre / pin</th><th>Prob deliği</th></tr></thead><tbody>{points.outputs.map(t=><tr key={t.net}><th>{pinLabel(t.net)}</th><td>{t.ref} · {t.number}</td><td>{t.probe?coordinate(t.probe):'Pimden ölç'}</td></tr>)}</tbody></table></div>
+    <p><b>Örnek:</b> {readout(example.inputs)} → {readout(example.outputs)}. Besleme kapalıyken her COM’u yalnızca bir uca bağla. Çıkışı GND referanslı lojik probla kontrol et; ilk testte 390 Ω çıkış LED dallarını takma.</p>
    </section>
 
    <section className="lab-guide" aria-label="Adım adım kurulum">
@@ -305,7 +328,7 @@ function Workbench({e,data}:{e:Experiment;data:ReturnType<typeof prepare>}){
    </div>
    <section className="lab-box lab-wirelist"><p className="lab-kicker">TAM BAĞLANTI LİSTESİ</p><h2>Kablolar</h2>
     <div className="lab-table-scroll"><table><thead><tr><th>Bağlantı</th><th>Delikler</th><th></th></tr></thead>
-    <tbody>{data.placement.jumpers.map(w=><tr key={w.id} data-current={selected===w.id}><td>{pretty(w.net)}</td><td><code>{pointLabels(w)}</code></td><td><button aria-pressed={selected===w.id} onClick={()=>{setShow('map');pick(w.id);requestAnimationFrame(()=>document.querySelector('.lab-bench')?.scrollIntoView({block:'start'}));}} type="button">Planda göster</button></td></tr>)}</tbody></table></div>
+    <tbody>{data.placement.jumpers.map(w=><tr key={w.id} data-current={selected===w.id}><td>{pretty(w.net)}</td><td><code>{pointLabels(w)}</code></td><td><button aria-pressed={selected===w.id} onClick={()=>{setShow('map');pick(w.id);}} type="button">Planda göster</button></td></tr>)}</tbody></table></div>
    </section>
   </main><Footer/>
  </div>;

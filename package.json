@@ -19,7 +19,7 @@
     "replay": "node server/replay.ts",
     "numbers": "node server/numbers.ts",
     "build:mcp": "node mcp/build.ts",
-    "test:lab": "node --test web/test/lab.test.ts"
+    "test:lab": "node --test web/test/lab.test.ts web/test/lab-audit.test.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "1.17.0"
