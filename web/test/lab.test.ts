@@ -8,6 +8,9 @@ import {verifyPlacement} from '../../core/src/verify.ts';
 import {buildSteps} from '../../core/src/steps.ts';
 import {validateCircuit} from '../../core/src/validate.ts';
 import {experiments,makeCircuit,simulate} from '../src/lab-data.ts';
+import {testPoints} from '../src/lab-test-points.ts';
+import {pointKey,stripKey} from '../../core/src/board.ts';
+import {coveredHoles} from '../../core/src/packages.ts';
 import type {Bit,Signals} from '../src/lab-data.ts';
 const dir=new URL('../../catalog/parts/',import.meta.url);
 const c=createCatalog(readdirSync(dir).filter(n=>n.endsWith('.json')).map(n=>JSON.parse(readFileSync(new URL(n,dir),'utf8'))),{minReviews:2});
@@ -74,4 +77,40 @@ test('13: gated D latch follows throughout high clock and holds during low clock
  assert.deepEqual(gates(13,{D:0,Clk:0},{Q:0,Qn:1}),[0,1]);
  assert.deepEqual(gates(13,{D:1,Clk:0},{Q:1,Qn:0}),[1,0]);
  assert(net(13,'Q').includes('U1.4Y')&&net(13,'Qn').includes('U1.3Y'));
+});
+
+
+test('Visible test points use the verified switch nets and unoccupied output probe holes',()=>{
+ const drivers:Record<number,Array<[string,number]>> = {
+   8:[['U1',11],['U2',2]], 9:[['U1',6],['U3',3]],
+   10:[['U2',3],['U2',6],['U2',8],['U2',11]], 11:[['U1',12],['U1',6],['U1',8],['U2',12]],
+   12:[['U1',4],['U1',3]], 13:[['U1',11],['U1',8]],
+ };
+ for(const x of experiments){
+   const circuit=makeCircuit(x,c);
+   const p=placeCircuit(circuit,c);
+   const {inputs,outputs}=testPoints(x,p);
+   assert.deepEqual(inputs.map(t=>t.net),x.inputs);
+   assert.deepEqual(outputs.map(t=>t.net),x.outputs);
+   const occupied=new Set([
+     ...p.ics.flatMap(u=>[...u.pins.map(t=>t.hole),...coveredHoles(u.package,u.startCol)]),
+     ...p.parts.flatMap(part=>part.legs.map(leg=>leg.hole)),
+     ...p.jumpers.flatMap(w=>[w.from,w.to]),
+   ].map(pointKey));
+   for(const port of inputs){
+     const u=p.ics.find(t=>t.ref===port.ref)!;
+     for(const [target,n,netName] of [[port.com,2,port.net],[port.zero,3,'GND'],[port.one,1,'VCC']] as const){
+       const pin=u.pins.find(t=>t.number===n)!;
+       assert.equal(pointKey(target),pointKey(pin.hole));
+       assert(circuit.nets.find(t=>t.name===netName)?.pins.includes(u.ref+'.'+pin.name));
+     }
+     assert.equal(new Set([port.com,port.zero,port.one].map(stripKey)).size,3);
+   }
+   assert.deepEqual(outputs.map(p=>[p.ref,p.number]),drivers[x.id]);
+   for(const t of outputs){
+     assert(t.probe,'Each lab output must have an accessible probe hole');
+     assert.equal(stripKey(t.probe),stripKey(t.pin));
+     assert(!occupied.has(pointKey(t.probe)));
+   }
+ }
 });

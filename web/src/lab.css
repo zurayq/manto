@@ -17,3 +17,22 @@
 @page{size:landscape;margin:10mm}@media print{.lab-shell,.lab-main{background:white}.lab-header,.lab-footer,.lab-bar,.lab-guide,.lab-columns,.lab-wirelist,.lab-next,.lab-crumb{display:none!important}.lab-main{padding:0}.lab-map-scroll{overflow:visible}.lab-map{min-width:0}.lab-board-foot{padding:4px;font-size:10px}.lab-bench{border:0}}
 
 .lab-arrow{flex:none;vertical-align:-2px;color:currentColor}.lab-hero figcaption{color:#b0ddc7;text-align:center;font-size:10px;margin-top:11px}.lab-card>.lab-arrow{color:#167a58;margin-top:5px}
+
+/* Keep the controls and their real jumper holes together, before the scrollable drawing. */
+.lab-test{padding:13px;background:#f6fbf2;border-bottom:1px solid var(--lab-line)}
+.lab-test-header,.lab-input-head,.lab-result{display:flex;align-items:center;justify-content:space-between;gap:7px;flex-wrap:wrap}
+.lab-test-header h2{font-size:24px;margin:3px 0}.lab-test-header>p,.lab-test-hint{font-size:12px}
+.lab-test-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:8px;margin:8px 0}
+.lab-input-card{min-width:0;background:white;border:1px solid #c4d7c8;border-radius:10px;padding:9px}
+.lab-input-head strong{font-size:14px}.lab-input-head button,.lab-result>button{padding:4px 7px;background:#f5faf1;color:#145940;border:1px solid #bdcdbd;border-radius:6px;min-height:32px;font-size:11px;font-weight:730;cursor:pointer}
+.lab-input-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin:6px 0}
+.lab-input-actions button{min-height:44px;border:1px solid #becdc0;border-radius:7px;background:#f8faf5;color:#1e4236;font-weight:790;cursor:pointer}
+.lab-input-actions button[aria-pressed=true]{background:#14634c;border-color:#14634c;color:white}
+.lab-coordinates{display:flex;gap:4px 8px;flex-wrap:wrap;font-size:11px;color:#304b3f}.lab-coordinates code,.lab-measure code{font-size:12px;font-weight:800;color:#153b2d}
+.lab-result{justify-content:flex-start;font-size:13px;margin-bottom:6px}.lab-result .lab-outputs{margin-top:0}
+.lab-test-hint a{color:#075a43;text-decoration:underline;text-underline-offset:2px;font-weight:700;white-space:nowrap}
+.lab-map-pin{pointer-events:none}
+.lab-measure{margin-top:14px;padding-top:10px;border-top:1px solid var(--lab-line);scroll-margin-top:12px}
+.lab-measure h3{font-size:17px;margin-bottom:5px}.lab-measure button{white-space:nowrap}
+@media(max-width:595px){.lab-test{padding:10px}.lab-test-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.lab-input-card{padding:6px}.lab-input-head strong{font-size:13px}.lab-input-head button{min-height:38px}.lab-input-actions button{font-size:16px}.lab-measure td,.lab-measure th{padding:4px}}
+@media print{.lab-test{display:none!important}}
